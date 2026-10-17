@@ -106,6 +106,10 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
 
+  BSP_LED_Init(LED6);
+
+  uint32_t last_led = HAL_GetTick();
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -115,6 +119,10 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    if (HAL_GetTick() - last_led >= 1000) {
+      BSP_LED_Toggle(LED6);
+      last_led = HAL_GetTick();
+    }
   }
   /* USER CODE END 3 */
 }
@@ -137,7 +145,7 @@ void SystemClock_Config(void)
   * in the RCC_OscInitTypeDef structure.
   */
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
-  RCC_OscInitStruct.HSEState = RCC_HSE_BYPASS;
+  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
   RCC_OscInitStruct.PLL.PLLM = 4;

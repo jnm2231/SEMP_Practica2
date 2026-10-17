@@ -1,0 +1,26 @@
+# Archivos internos de STM32CubeIDE / Eclipse
+.metadata/
+**/.metadata/
+.settings/
+**/.settings/
+*.log
+*.lock
+
+# Archivos generados al compilar
+Debug/
+Release/
+**/Debug/
+**/Release/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.su
+
+# Configuraciones locales
+*.launch
+# Otros archivos generados
+*.cyclo
+*.list

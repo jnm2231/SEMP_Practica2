@@ -1,3 +1,5 @@
+**1.Configuración interrupción a 200 Hz**
+
 Reloj: Queremos que el acelerómetro muestrée a 200Hz -> Una muestra cada 5ms.
 
 Timer: Elegimos el TIM10, que tiene una frecuencia de 96MHz con el prescaler a /1 (reloj APB2, página 39 manual stm32f411, ver frecuencia de reloj en el .ioc, clock configuration).
@@ -19,3 +21,26 @@ Configuramos el TIM10 en el .ioc activandolo en MX (Timers -> TIM10 -> Activate)
 	una interrupción. Osea queremos un cpounter period de 50 (50*0,1ms = 5ms). Ponemos en ARR 49 (cuenta desde el 0). 
 
 Activamos en NVIC Settings en .ioc TIM1 update interrupt and TIM10 global interrupt para que la CPU atienda la interrupción de TIM10.
+
+Primera implementación en el código del TIM10: Configuraremos el TIM10 para que cada vez que haga una interrupción imprima algo por pantalla.
+
+Para ello usamos las funciones 
+
+	HAL_TIM_Base_Start_IT(&htim10): Pone en marcha el tim10, pasandole como parámetro la dirección de htim10, que es la estructura creada por el cube MX para represemtar el TIM10.
+	
+	HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim): Esta función viene definida en Drivers → STM32F4xx_HAL_Driver → Src → stm32f4xx_hal_tim.c. Cuando se ejecuta una interrupcion
+	del TIM10, automáticamente se llama a esta función. Viene definida como __weak, lo que significa que si nosotros escribimos otra con el mismo nombre y la misma firma, el enlazador usa 
+	nuestra versión. Por tanto, definimos en el main esa función y metemos dentro lo que queremos que se haga cuando se ejecuta la interrupción.
+	
+**2.Máquina de Estados**
+
+Para implementar el funcionamiento de la cerradura, hemos implementado una máquina de estados con los siguientes tres estados:
+
+	-OPEN: Cerradura abierta
+	-CLOSED: Cerradura cerrada
+	-BLOCKED: Cerradura bloqueada
+	
+Se pasa del estado OPEN a CLOSED y viceversa cada vez que se detecta una clave válida en el NFC. Si en cualquiera de los dos escenarios se detecta manipulación (se supera el umbral TH_MAX)
+se pasa al estado BLOCKED, de donde solo se puede salir cuando se aprieta el botón de usuario. Usaremos los flags validNFC_flag, shake_flag y button_flag que se pondrán a 1 cada vez que se
+cumpla un evento y servirán para indicar a la máquina de estados cuando cambiar de estado.
+	

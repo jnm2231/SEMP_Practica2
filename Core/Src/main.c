@@ -50,7 +50,20 @@ SPI_HandleTypeDef hspi1;
 TIM_HandleTypeDef htim10;
 
 /* USER CODE BEGIN PV */
+typedef enum{
+	OPEN,
+	CLOSED,
+	BLOCKED
+}LockState_t;
 
+static LockState_t lockState = OPEN;
+
+static uint8_t validNFC_flag = 0;
+static uint8_t shake_flag = 0;
+static uint8_t button_flag = 0;
+
+volatile uint32_t tim10_ticks = 0; //Variable que cuenta los ticks del timer
+volatile uint32_t led_count = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -68,6 +81,36 @@ static void MX_TIM10_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static void lock_fsm(void){
+	switch(lockState){
+	case(OPEN):
+			if(shake_flag){
+				lockState = BLOCKED;
+				shake_flag = 0;
+			}
+			else if(validNFC_flag){
+				lockState = CLOSED;
+				validNFC_flag = 0;
+			}
+			break;
+	case(CLOSED):
+			if(shake_flag){
+				lockState = BLOCKED;
+				shake_flag = 0;
+			}
+			else if(validNFC_flag){
+				lockState = OPEN;
+				validNFC_flag = 0;
+			}
+			break;
+	case(BLOCKED):
+			if(button_flag){
+				lock_state = CLOSED;
+				button_flag = 0;
+			}
+			break;
+	}
+}
 
 /* USER CODE END 0 */
 
@@ -109,8 +152,9 @@ int main(void)
   MX_SPI1_Init();
   MX_TIM10_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_TIM_Base_Start_IT(&htim10);
   BSP_LED_Init(LED6);
+  BSP_LED_Init(LED5);
 
   uint32_t last_led = HAL_GetTick();
 
@@ -123,6 +167,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	lock_fsm();
     if (HAL_GetTick() - last_led >= 1000) {
       BSP_LED_Toggle(LED6);
       last_led = HAL_GetTick();
@@ -464,7 +509,18 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM10)
+    {
+        tim10_ticks++; //Aumenta el contador de interrupciones
+        led_count++;
+        if(led_count == 100){
+        	BSP_LED_Toggle(LED5);
+        	led_count = 0;
+        }
+    }
+}
 /* USER CODE END 4 */
 
 /**

@@ -58,6 +58,10 @@ typedef enum{
 
 static LockState_t lockState = OPEN;
 
+volatile uint8_t sample_flag; //Volatil porque lo modifica la interrupción
+static int16_t xyz[3];
+
+
 static uint8_t validNFC_flag = 0;
 static uint8_t shake_flag = 0;
 static uint8_t button_flag = 0;
@@ -81,6 +85,13 @@ static void MX_TIM10_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static void led_active(uint32_t* count){
+	if (HAL_GetTick() - *count >= 1000) {
+	      BSP_LED_Toggle(LED6);
+	      *count = HAL_GetTick();
+	    }
+}
+
 static void lock_fsm(void){
 	switch(lockState){
 	case(OPEN):
@@ -105,11 +116,18 @@ static void lock_fsm(void){
 			break;
 	case(BLOCKED):
 			if(button_flag){
-				lock_state = CLOSED;
+				lockState = CLOSED;
 				button_flag = 0;
 			}
 			break;
 	}
+}
+
+static void check_accel_flag(void){
+	if(sample_flag == 1){
+	    	sample_flag = 0;
+	    	BSP_ACCELERO_GetXYZ(xyz);
+	    }
 }
 
 /* USER CODE END 0 */
@@ -152,9 +170,14 @@ int main(void)
   MX_SPI1_Init();
   MX_TIM10_Init();
   /* USER CODE BEGIN 2 */
-  HAL_TIM_Base_Start_IT(&htim10);
   BSP_LED_Init(LED6);
   BSP_LED_Init(LED5);
+
+  if(BSP_ACCELERO_Init() != ACCELERO_OK){
+  	  Error_Handler();
+    }
+
+  HAL_TIM_Base_Start_IT(&htim10);
 
   uint32_t last_led = HAL_GetTick();
 
@@ -167,11 +190,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	check_accel_flag();
+
 	lock_fsm();
-    if (HAL_GetTick() - last_led >= 1000) {
-      BSP_LED_Toggle(LED6);
-      last_led = HAL_GetTick();
-    }
+
+	led_active(&last_led);
   }
   /* USER CODE END 3 */
 }
@@ -519,6 +542,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         	BSP_LED_Toggle(LED5);
         	led_count = 0;
         }
+        sample_flag = 1;
     }
 }
 /* USER CODE END 4 */

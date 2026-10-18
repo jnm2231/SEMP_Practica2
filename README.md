@@ -43,4 +43,13 @@ Para implementar el funcionamiento de la cerradura, hemos implementado una máqu
 Se pasa del estado OPEN a CLOSED y viceversa cada vez que se detecta una clave válida en el NFC. Si en cualquiera de los dos escenarios se detecta manipulación (se supera el umbral TH_MAX)
 se pasa al estado BLOCKED, de donde solo se puede salir cuando se aprieta el botón de usuario. Usaremos los flags validNFC_flag, shake_flag y button_flag que se pondrán a 1 cada vez que se
 cumpla un evento y servirán para indicar a la máquina de estados cuando cambiar de estado.
+
+**3. Acelerómetro**
+
+Para tomar las muestras del acelerómetro, haremos que cada vez que el TIM10 genere una interrupción, ponga el sample_flag a 1 y se tome la muestra en el main. No hacemos que se tome en la 
+interrupción para ejecutar el mínimo código posible ahí.
+
+PROBLEMA: La primera vez que ejecuté el programa con la inicialización del accelerometro, se estaba quedando bloqueado en error handler porque al parecer la linea I2C1 SSA (GPIOB PIN 9)
+estaba a 0 por algún motivo, devolviendo la función de inicializacion del acelerometro HAL Busy, y no realizaba la inicializacion. Parece que algo bloqueo el bus y este se quedó bloqueado.
+Con una función liberé ese bus y funcionó. Luego quité la función y ya el bus quedó liberado y se pudo seguir ejecutando sin la función. 
 	

@@ -52,4 +52,9 @@ interrupción para ejecutar el mínimo código posible ahí.
 PROBLEMA: La primera vez que ejecuté el programa con la inicialización del accelerometro, se estaba quedando bloqueado en error handler porque al parecer la linea I2C1 SSA (GPIOB PIN 9)
 estaba a 0 por algún motivo, devolviendo la función de inicializacion del acelerometro HAL Busy, y no realizaba la inicializacion. Parece que algo bloqueo el bus y este se quedó bloqueado.
 Con una función liberé ese bus y funcionó. Luego quité la función y ya el bus quedó liberado y se pudo seguir ejecutando sin la función. 
+
+	**3.1. Restar componente gravitacional**
+	Para estimar la componente gravitacional, vamos a usar la ventana de 200 muestras para estimar una media  del valor de la gravedad en cada componente y restarselo a cada componente a la
+	hora de calcular el módulo.
+	
 	

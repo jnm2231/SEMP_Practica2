@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include <math.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -31,6 +32,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+
+#define TH_MAX 3000.0f
 
 /* USER CODE END PD */
 
@@ -61,6 +64,12 @@ static LockState_t lockState = OPEN;
 volatile uint8_t sample_flag; //Volatil porque lo modifica la interrupción
 static int16_t xyz[3];
 
+static int16_t accel_window[200][3];
+static uint16_t sample_count = 0;
+
+static float dx = 0;
+static float dy = 0;
+static float dz = 0;
 
 static uint8_t validNFC_flag = 0;
 static uint8_t shake_flag = 0;
@@ -105,6 +114,7 @@ static void lock_fsm(void){
 			}
 			break;
 	case(CLOSED):
+			BSP_LED_Off(LED5);
 			if(shake_flag){
 				lockState = BLOCKED;
 				shake_flag = 0;
@@ -115,6 +125,7 @@ static void lock_fsm(void){
 			}
 			break;
 	case(BLOCKED):
+			BSP_LED_On(LED5);
 			if(button_flag){
 				lockState = CLOSED;
 				button_flag = 0;
@@ -124,10 +135,49 @@ static void lock_fsm(void){
 }
 
 static void check_accel_flag(void){
-	if(sample_flag == 1){
-	    	sample_flag = 0;
-	    	BSP_ACCELERO_GetXYZ(xyz);
-	    }
+	if (sample_flag == 1)
+		    {
+		        sample_flag = 0;
+
+		        BSP_ACCELERO_GetXYZ(xyz);
+
+		        accel_window[sample_count][0] = xyz[0];
+		        accel_window[sample_count][1] = xyz[1];
+		        accel_window[sample_count][2] = xyz[2];
+
+		        dx += accel_window[sample_count][0];
+		        dy += accel_window[sample_count][1];
+		        dz += accel_window[sample_count][2];
+
+		        sample_count++;
+
+		        if (sample_count >= 200)
+		        {
+		        	dx = dx/200.0f;
+		        	dy = dy/200.0f;
+		        	dz = dz/200.0f;
+
+		        	for (uint16_t i = 0; i < 200; i++)
+		        	{
+		        		float ax = accel_window[i][0] - dx;
+		        	    float ay = accel_window[i][1] - dy;
+		        	    float az = accel_window[i][2] - dz;
+
+		        	    float accel_module = sqrtf(ax * ax + ay * ay + az * az);
+
+		        	    if (accel_module > TH_MAX)
+		        	    {
+		        	    	shake_flag = 1;
+		        	        break;
+		        	    }
+		        	}
+
+		            dx = 0;
+		            dy = 0;
+		            dz = 0;
+		            sample_count = 0;
+		        }
+		}
 }
 
 /* USER CODE END 0 */
@@ -532,16 +582,10 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) //Se ejecuta cada 5ms (200Hz) con prescaler a 9599 y ARR 49
 {
     if (htim->Instance == TIM10)
     {
-        tim10_ticks++; //Aumenta el contador de interrupciones
-        led_count++;
-        if(led_count == 100){
-        	BSP_LED_Toggle(LED5);
-        	led_count = 0;
-        }
         sample_flag = 1;
     }
 }

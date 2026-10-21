@@ -17,8 +17,8 @@
   */
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
-#include "main.h"
 #include <math.h>
+#include "main.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -33,7 +33,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
-#define TH_MAX 3000.0f
+#define TH_MAX 7000.0f
 
 /* USER CODE END PD */
 
@@ -73,9 +73,8 @@ static float dz = 0;
 
 static uint8_t validNFC_flag = 0;
 static uint8_t shake_flag = 0;
-static uint8_t button_flag = 0;
+static volatile uint8_t button_flag = 0;
 
-volatile uint32_t tim10_ticks = 0; //Variable que cuenta los ticks del timer
 volatile uint32_t led_count = 0;
 /* USER CODE END PV */
 
@@ -107,6 +106,7 @@ static void lock_fsm(void){
 			if(shake_flag){
 				lockState = BLOCKED;
 				shake_flag = 0;
+				button_flag = 0;
 			}
 			else if(validNFC_flag){
 				lockState = CLOSED;
@@ -118,6 +118,7 @@ static void lock_fsm(void){
 			if(shake_flag){
 				lockState = BLOCKED;
 				shake_flag = 0;
+				button_flag = 0;
 			}
 			else if(validNFC_flag){
 				lockState = OPEN;
@@ -127,8 +128,16 @@ static void lock_fsm(void){
 	case(BLOCKED):
 			BSP_LED_On(LED5);
 			if(button_flag){
-				lockState = CLOSED;
+				shake_flag = 0;
+				validNFC_flag = 0;
 				button_flag = 0;
+
+				sample_count = 0;
+				dx = 0.0f;
+				dy = 0.0f;
+				dz = 0.0f;
+
+				lockState = CLOSED;
 			}
 			break;
 	}
@@ -543,7 +552,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : PA0 */
   GPIO_InitStruct.Pin = GPIO_PIN_0;
-  GPIO_InitStruct.Mode = GPIO_MODE_EVT_RISING;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
@@ -576,18 +585,40 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(OTG_FS_OverCurrent_GPIO_Port, &GPIO_InitStruct);
 
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI0_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
+
+//Interrupción del temporizador para muestrear con el acelerometro a 200Hz
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) //Se ejecuta cada 5ms (200Hz) con prescaler a 9599 y ARR 49
 {
     if (htim->Instance == TIM10)
     {
         sample_flag = 1;
     }
+}
+
+//Interrupción del botón
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+	if (GPIO_Pin == GPIO_PIN_0)
+	    {
+	        static uint32_t last_press = 0;
+	        uint32_t now = HAL_GetTick();
+
+	        if (now - last_press >= 50U)
+	        {
+	            last_press = now;
+	            button_flag = 1;
+	        }
+	    }
 }
 /* USER CODE END 4 */
 

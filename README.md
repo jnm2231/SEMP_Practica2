@@ -56,5 +56,9 @@ Con una función liberé ese bus y funcionó. Luego quité la función y ya el b
 	**3.1. Restar componente gravitacional**
 	Para estimar la componente gravitacional, vamos a usar la ventana de 200 muestras para estimar una media  del valor de la gravedad en cada componente y restarselo a cada componente a la
 	hora de calcular el módulo.
-	
+
+**4. Interrupción del botón**
+
+Primero abrimos el CubeMX y configuramos el botón de usuario (PA0) como External Interrupt Mode with Rising edge trigger detection y activamos la interrupción System Core -> NVIC en EXTI 
+line0 interrupt.
 	

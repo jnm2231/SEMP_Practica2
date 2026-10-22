@@ -21,8 +21,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "stm32f411e_discovery_accelerometer.h"
 #include <math.h>
+
+#include "stm32f411e_discovery_accelerometer.h"
+#include "mfrc522.h"
 //#include "mfrc522.h"
 /* USER CODE END Includes */
 
@@ -186,30 +188,6 @@ static void check_accel_flag(void){
 		        }
 		}
 }
-
-static void check_mrfc522(void){
-	uint8_t tx[2] = {0xEE, 0x00};
-	uint8_t rx[2] = {0x00, 0x00};
-	//Mantenemos el PE3 en HIGH para que el giroscopio esté deseleccionado
-	HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_SET);
-
-	//Reseteamos el MRFC522 poniendo el PA3 (RST) a 0 (activo nivel bajo), para evitar que estuviera en un estado inesperado al iniciar la comunicación
-	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_3, GPIO_PIN_RESET);
-	HAL_Delay(2);
-	//quitamos el reset
-	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_3, GPIO_PIN_SET);
-	//tiempo para que se estabilice
-	HAL_Delay(10);
-
-	//seleccionamos el chipselect del MRFC522
-	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_RESET);
-
-	HAL_SPI_TransmitReceive(&hspi1, tx, rx, 2, 100);
-
-	//deseleccionamos el MRFC522
-	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);
-}
-
 /* USER CODE END 0 */
 
 /**
@@ -227,7 +205,6 @@ int main(void)
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
   HAL_Init();
-
   /* USER CODE BEGIN Init */
 
   /* USER CODE END Init */
@@ -255,6 +232,19 @@ int main(void)
 
   HAL_TIM_Base_Start_IT(&htim10);
 
+  uint8_t antenna_status = 0;
+
+    HAL_StatusTypeDef status = MFRC522_Init(&hspi1);
+
+    if (status == HAL_OK)
+    {
+        MFRC522_ReadReg(
+            &hspi1,
+            TX_CONTROL_REG,
+            &antenna_status
+        );
+    }
+
   uint32_t last_led = HAL_GetTick();
 
   /* USER CODE END 2 */
@@ -271,8 +261,6 @@ int main(void)
 	lock_fsm();
 
 	led_active(&last_led);
-
-	check_mrfc522();
   }
   /* USER CODE END 3 */
 }

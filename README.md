@@ -98,7 +98,9 @@ lectura. En los bits 6-1 se debe colocar la dirección del registro, y el bit 0 
 
 Por tanto, si queremos leer la dirección 0x37 (00110111) ponemos primero el ultimo bit a 0, desplezando un bit: (01101110) y añadiendo un bit al final (11101110 = 0xEE). Por tanto, deberemos enviar por la linea MOSI
 el byte 0xEE. Además, el protocolo SPI requiere que para la respuesta por la linea MISO se siga generando reloj, por lo que hay que enviar un byte adicional vacío (0x00). Durante la transmision de este segundo byte,
-el MRFC522 responderá con el número de versión
+el MRFC522 responderá con el número de versión.
+
+**6. Controlador MRFC522 **
 	
  
 	

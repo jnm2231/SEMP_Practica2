@@ -60,5 +60,45 @@ Con una función liberé ese bus y funcionó. Luego quité la función y ya el b
 **4. Interrupción del botón**
 
 Primero abrimos el CubeMX y configuramos el botón de usuario (PA0) como External Interrupt Mode with Rising edge trigger detection y activamos la interrupción System Core -> NVIC en EXTI 
-line0 interrupt.
+line0 interrupt. En el código, creamos la función HAL_GPIO_EXTI_Callback, donde definimos lo que se va a ejecutar cada vez que se ejecute la interrupción del botón. Para nuestro caso, hemos
+realizado primero una comprobación para ver que el pin que activa la interrupción es efectivamente el pin del botón, y dentro introducimos una pequeña comprobación que se asegura de que no
+se ha apretado el botón en los ultimos 50ms, para evitar el jitter electrico producido por apretar el botón. Si la comprobación se cumple, se pone el button_flag a 1 para indicar a la maquina
+de estados que salga del estado blocked.
+
+**5. Conexión con MRFC522**
+
+Según el manual, el MRFC522 nos permite establecer una conexión con el microcontrolador por SPI, I2C o UART. Elegimos SPI porque el módulo MRFC522 ya viene preparado para usarlo. En la comunicación
+SPI el STM32 acuatrá como maestro (evidentemente) generando las señales de reloj e iniciando las transacciones y el MRFC522 responderá cuando se le indique. La STM32 tiene varios canales SPI que 
+podemos seleccionar. Nosotros elegiremos el SPI1 por conveniencia. Para establecer la comunicación entre el maestro y el esclavo, usaremos las cuatro señales características de SPI, que se corresponden 
+con los pines:
+	SCK (PA5): Reloj que sincroniza los bits
+	MOSI (PA7): Datos del maestro al esclavo
+	MISO (PA6): Datos del esclavo al maestro
+	SDA (PA4): Selección del esclavo (NSS/CS). Se corresponde con el pin SDA en el MRFC522. 
+	RST (PA3)
+	
+El módulo MRFC522 tiene además otro pin RST, que reinicia el reloj con una señal de nivel bajo. Podemos configurar cualquier pin GPIO para que se encarge de generar esta señal. 
+Elegimos por ejemplo el pin PA3, que configuraremos en el ioc como GPIO Output para poder controlar por SW la señal reset. En el PA4 también lo configuraremos como GPIO_Output.
+
+Hay una cuestión a resaltar. En la linea SPI, la placa STM32 tiene también un giroscopio conectado. Podemos conectar otro dispositivo a la línea, pero debemos mantener el giroscopio deseleccionado. Para
+ello, debemos usar la funcion de HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_SET). Lo que estamos haciendo con esta función es poner el pin PE3 a nivel alto. El CS del giroscopio llega por esta linea,
+y es activo a nivel bajo, por lo que poniendolo a 1 como hacemos con la función, nos aseguramos de mantener el giroscopio deseleccionadoen la comunicación SPI. Si no hacemos esto, ambos dispositivos podrían
+responder a la vez por el mismo bus.
+
+Ahora, en el MX, configuramos en SPI1 como Full-Duplex Master, lo que permite que se pueda transmitir y recibir por MOSI y por MISO de forma simulatánea. Dejamos el resto de opciones como están y solo cambiamos
+el prescaler. El SPI1 tiene el reloj del bus APB2 (96MHz) y eligiendo un prescaler de 32, estamos determinando que la frecuencia del reloj SRCK será de 96MHz/32 = 3MHz. Elegimos 3MHz porque la frecuencia maxima 
+que admite la interfaz SPI es de 10 Mbit/s, y es mas sencillo depurar con 3MHz que con 6MHz, por ejemplo.
+
+Para probar que la conexión se ha realizado correctamente, realizaremos primero una petición al MRFC522 para que nos indique que versión tiene. Leeremos esta info en el registro VersionReg. Según el manual del 
+módulo, esta versión se encuentra en la dirección 0x37, y podemos esperar de resultado 0x91 o 0x92. Por lo tanto, la primera prueba que realizaremos será pedir por SPI al módulo que nos diga su version, y si nos
+responde con 0x91 o 0x92 sabremos que está funcionando correctamente.
+
+Para saber que tenemos que mandarle exactamente al módulo para que nos entienda, en el manual se define el formato para pedir una dirección. Este fomato determina que el bit 7 debe valer 0 para escritura y 1 para
+lectura. En los bits 6-1 se debe colocar la dirección del registro, y el bit 0 debe estar siempre a 0.SPI1
+
+Por tanto, si queremos leer la dirección 0x37 (00110111) ponemos primero el ultimo bit a 0, desplezando un bit: (01101110) y añadiendo un bit al final (11101110 = 0xEE). Por tanto, deberemos enviar por la linea MOSI
+el byte 0xEE. Además, el protocolo SPI requiere que para la respuesta por la linea MISO se siga generando reloj, por lo que hay que enviar un byte adicional vacío (0x00). Durante la transmision de este segundo byte,
+el MRFC522 responderá con el número de versión
+	
+ 
 	

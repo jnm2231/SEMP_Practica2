@@ -232,18 +232,23 @@ int main(void)
 
   HAL_TIM_Base_Start_IT(&htim10);
 
-  uint8_t antenna_status = 0;
+  uint8_t reqa = 0x26;
+  uint8_t response[64] = {0};
 
-    HAL_StatusTypeDef status = MFRC522_Init(&hspi1);
+  HAL_StatusTypeDef init_status;
+  HAL_StatusTypeDef transceive_status = HAL_ERROR;
 
-    if (status == HAL_OK)
-    {
-        MFRC522_ReadReg(
-            &hspi1,
-            TX_CONTROL_REG,
-            &antenna_status
-        );
-    }
+  // Inicializar lector
+  init_status = MFRC522_Init(&hspi1);
+
+  // Enviar REQA
+  if (init_status == HAL_OK)
+  {
+	  HAL_Delay(10);
+      transceive_status = MFRC522_Transceive(&hspi1, &reqa, 1, response, 7);
+  }
+
+  __NOP();
 
   uint32_t last_led = HAL_GetTick();
 

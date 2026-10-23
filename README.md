@@ -101,6 +101,12 @@ el byte 0xEE. Además, el protocolo SPI requiere que para la respuesta por la li
 el MRFC522 responderá con el número de versión.
 
 **6. Controlador MRFC522 **
+No me quedaba claro como se implementaba la librería del MFRC522, así que decidimos implementar nosotros el controlador leyendo el manual. Hemos creado las siguientes funciones:
+
+	MFRC522_ReadReg
+	MFRC522_WriteReg
+	MFRC522_Init
+	MFRC522_AntennaOn
 	
  
 	

@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <math.h>
+#include <string.h>
 
 #include "stm32f411e_discovery_accelerometer.h"
 #include "mfrc522.h"
@@ -61,6 +62,8 @@ typedef enum{
 	BLOCKED
 }LockState_t;
 
+static const uint8_t uid_autorizado[4] = {0x17, 0xee, 0x12, 0x25};
+
 static LockState_t lockState = OPEN;
 
 volatile uint8_t sample_flag; //Volatil porque lo modifica la interrupción
@@ -76,6 +79,9 @@ static float dz = 0;
 static uint8_t validNFC_flag = 0;
 static uint8_t shake_flag = 0;
 static volatile uint8_t button_flag = 0;
+
+static uint32_t green_led_start = 0;
+static uint8_t green_led_active = 0;
 
 volatile uint32_t led_count = 0;
 /* USER CODE END PV */
@@ -93,16 +99,51 @@ static void MX_TIM10_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static void led_active(uint32_t* count){
+static void blue_led_active(uint32_t* count){
 	if (HAL_GetTick() - *count >= 1000) {
 	      BSP_LED_Toggle(LED6);
 	      *count = HAL_GetTick();
 	    }
 }
 
+static void green_led_pulse(void)
+{
+    BSP_LED_On(LED4);
+    green_led_start = HAL_GetTick();
+    green_led_active = 1;
+}
+
+static uint8_t UID_EstaAutorizado(const uint8_t *uid, uint8_t uid_length)
+{
+    if (uid == NULL)
+        return 0;
+
+    if (uid_length != sizeof(uid_autorizado)) return 0;
+
+    return memcmp(uid, uid_autorizado, sizeof(uid_autorizado)) == 0;
+}
+
+static void checkKey(void){
+	uint8_t uid[10] = {0};
+	uint8_t uid_length = 0;
+
+	if (MFRC522_Request(&hspi1) == HAL_OK)
+	{
+	    if (MFRC522_ReadUID(&hspi1, uid, &uid_length) == HAL_OK)
+	    {
+	        if (UID_EstaAutorizado(uid, uid_length))
+	        {
+	            validNFC_flag = 1;
+	        }
+	    }
+	}
+}
+
 static void lock_fsm(void){
 	switch(lockState){
 	case(OPEN):
+			BSP_LED_Off(LED5);
+			checkKey();
 			if(shake_flag){
 				lockState = BLOCKED;
 				shake_flag = 0;
@@ -111,10 +152,12 @@ static void lock_fsm(void){
 			else if(validNFC_flag){
 				lockState = CLOSED;
 				validNFC_flag = 0;
+				green_led_pulse();
 			}
 			break;
 	case(CLOSED):
 			BSP_LED_Off(LED5);
+			checkKey();
 			if(shake_flag){
 				lockState = BLOCKED;
 				shake_flag = 0;
@@ -123,6 +166,7 @@ static void lock_fsm(void){
 			else if(validNFC_flag){
 				lockState = OPEN;
 				validNFC_flag = 0;
+				green_led_pulse();
 			}
 			break;
 	case(BLOCKED):
@@ -140,6 +184,12 @@ static void lock_fsm(void){
 				lockState = CLOSED;
 			}
 			break;
+	}
+	if (green_led_active &&
+	    (HAL_GetTick() - green_led_start >= 2000U))
+	{
+	    BSP_LED_Off(LED4);
+	    green_led_active = 0;
 	}
 }
 
@@ -289,27 +339,6 @@ int main(void)
 
   HAL_Delay(10);
 
-  uint8_t uid[10] = {0};
-  uint8_t uid_length = 0;
-
-  HAL_StatusTypeDef request_status;
-  HAL_StatusTypeDef uid_status = HAL_ERROR;
-
-  // Comprobar presencia de tarjeta
-  request_status = MFRC522_Request(&hspi1);
-
-  if (request_status == HAL_OK)
-  {
-      // Obtener identificador
-      uid_status = MFRC522_ReadUID(
-          &hspi1,
-          uid,
-          &uid_length
-      );
-  }
-
-  __NOP();  // Breakpoint
-
   uint32_t last_led = HAL_GetTick();
 
   /* USER CODE END 2 */
@@ -325,7 +354,7 @@ int main(void)
 
 	lock_fsm();
 
-	led_active(&last_led);
+	blue_led_active(&last_led);
   }
   /* USER CODE END 3 */
 }

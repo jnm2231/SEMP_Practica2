@@ -188,6 +188,57 @@ static void check_accel_flag(void){
 		        }
 		}
 }
+
+static HAL_StatusTypeDef I2C1_Desbloquear(void)
+{
+    GPIO_InitTypeDef gpio = {0};
+
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+
+    // Reiniciar el periférico I2C1
+    __HAL_RCC_I2C1_FORCE_RESET();
+    __HAL_RCC_I2C1_RELEASE_RESET();
+
+    // Liberar ambas líneas
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6 | GPIO_PIN_9, GPIO_PIN_SET);
+
+    // Controlarlas temporalmente como GPIO de drenador abierto
+    gpio.Pin   = GPIO_PIN_6 | GPIO_PIN_9;
+    gpio.Mode  = GPIO_MODE_OUTPUT_OD;
+    gpio.Pull  = GPIO_PULLUP;
+    gpio.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(GPIOB, &gpio);
+
+    // Generar hasta 9 pulsos SCL para liberar SDA
+    for (uint8_t i = 0; i < 9; i++)
+    {
+        if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_9) == GPIO_PIN_SET)
+            break;
+
+        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_RESET);
+        HAL_Delay(1);
+        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_SET);
+        HAL_Delay(1);
+    }
+
+    // Comprobar si ambas líneas han quedado libres
+    if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_9) == GPIO_PIN_RESET ||
+        HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_6) == GPIO_PIN_RESET)
+        return HAL_ERROR;
+
+    // Generar una condición STOP
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_9, GPIO_PIN_RESET);
+    HAL_Delay(1);
+
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_SET);
+    HAL_Delay(1);
+
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_9, GPIO_PIN_SET);
+    HAL_Delay(1);
+
+    return HAL_OK;
+}
 /* USER CODE END 0 */
 
 /**
@@ -226,29 +277,19 @@ int main(void)
   BSP_LED_Init(LED6);
   BSP_LED_Init(LED5);
 
+  I2C1_Desbloquear();
+
   if(BSP_ACCELERO_Init() != ACCELERO_OK){
   	  Error_Handler();
     }
 
   HAL_TIM_Base_Start_IT(&htim10);
 
-  uint8_t reqa = 0x26;
-  uint8_t response[64] = {0};
+  MFRC522_Init(&hspi1);
 
-  HAL_StatusTypeDef init_status;
-  HAL_StatusTypeDef transceive_status = HAL_ERROR;
+  HAL_Delay(10);
 
-  // Inicializar lector
-  init_status = MFRC522_Init(&hspi1);
-
-  // Enviar REQA
-  if (init_status == HAL_OK)
-  {
-	  HAL_Delay(10);
-      transceive_status = MFRC522_Transceive(&hspi1, &reqa, 1, response, 7);
-  }
-
-  __NOP();
+  MFRC522_Request(&hspi1);
 
   uint32_t last_led = HAL_GetTick();
 

@@ -107,6 +107,11 @@ No me quedaba claro como se implementaba la librería del MFRC522, así que deci
 	MFRC522_WriteReg
 	MFRC522_Init
 	MFRC522_AntennaOn
+	MRFC522_Transceive
+	
+Fallo con Trnasceive, al probar que la función funcionaba, estabamos inicialzando el MFRC522 con la tarjeta encima e inmediatamente después probamos a realizar una transmision. Al hacer esto, la tarjeta estaba respondiendo
+con una señal espuria lo que producía que el receptor se activara detectando una señal muy corta que dejaba la FIFO a 0. Para evitar esto, activamos el registro RX_MODE_REG bit 4 que  hace que se ignoren las recepciones
+de menos de 4 bits. También añadimos un delay de 10ms en la prueba entre la inicializacion del MFRC522 y la ejecución de Transceive, para dar tiempo a que la tarjeta se estabilice y que no se cuelen señales.
 	
  
 	

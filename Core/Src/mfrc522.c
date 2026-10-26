@@ -91,12 +91,13 @@ HAL_StatusTypeDef MFRC522_Init(SPI_HandleTypeDef *hspi){
 	return MFRC522_AntennaOn(hspi);
 }
 
-HAL_StatusTypeDef MFRC522_Transceive(SPI_HandleTypeDef *hspi, uint8_t* data, uint8_t length, uint8_t *response, uint8_t tx_last_bits){
+HAL_StatusTypeDef MFRC522_Transceive(SPI_HandleTypeDef *hspi, uint8_t* data, uint8_t length, uint8_t *response, uint8_t tx_last_bits, uint8_t *response_length){
 	HAL_StatusTypeDef status;
 	uint8_t irq = 0;
 	uint8_t error = 0;
 	uint8_t fifo_level = 0;
 	uint32_t start_time;
+	*response_length = 0;
 
 	if (hspi == NULL || data == NULL || length == 0 || length > 64)
 		return HAL_ERROR;
@@ -177,6 +178,8 @@ HAL_StatusTypeDef MFRC522_Transceive(SPI_HandleTypeDef *hspi, uint8_t* data, uin
 		}
 	}
 
+	*response_length = fifo_level;
+
 	//Finalizar la operación (también si hubo timeout o error)
 	HAL_StatusTypeDef stop_status;
 
@@ -193,4 +196,33 @@ HAL_StatusTypeDef MFRC522_Transceive(SPI_HandleTypeDef *hspi, uint8_t* data, uin
 	    status = stop_status;
 
 	return status;
+}
+
+HAL_StatusTypeDef MFRC522_Request(SPI_HandleTypeDef *hspi)
+{
+    uint8_t REQA = 0x26;
+    uint8_t ATQA[64] = {0};
+    uint8_t control;
+    uint8_t response_length = 0;
+
+    // Enviar REQA (7 bits) y recibir ATQA
+    HAL_StatusTypeDef status = MFRC522_Transceive(hspi, &REQA, sizeof(REQA), ATQA, 7, &response_length);
+
+    if (status != HAL_OK)
+        return status;
+
+    // ATQA debe contener exactamente 2 bytes
+    if (response_length != 2)
+        return HAL_ERROR;
+
+    // Comprobar que el último byte recibido está completo
+    status = MFRC522_ReadReg(hspi, CONTROL_REG, &control);
+
+    if (status != HAL_OK)
+        return status;
+
+    if ((control & 0x07) != 0)
+        return HAL_ERROR;
+
+    return HAL_OK;
 }

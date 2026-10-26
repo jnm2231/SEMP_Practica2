@@ -289,7 +289,26 @@ int main(void)
 
   HAL_Delay(10);
 
-  MFRC522_Request(&hspi1);
+  uint8_t uid[10] = {0};
+  uint8_t uid_length = 0;
+
+  HAL_StatusTypeDef request_status;
+  HAL_StatusTypeDef uid_status = HAL_ERROR;
+
+  // Comprobar presencia de tarjeta
+  request_status = MFRC522_Request(&hspi1);
+
+  if (request_status == HAL_OK)
+  {
+      // Obtener identificador
+      uid_status = MFRC522_ReadUID(
+          &hspi1,
+          uid,
+          &uid_length
+      );
+  }
+
+  __NOP();  // Breakpoint
 
   uint32_t last_led = HAL_GetTick();
 

@@ -32,6 +32,6 @@ HAL_StatusTypeDef MFRC522_Init(SPI_HandleTypeDef *hspi);
 HAL_StatusTypeDef MFRC522_AntennaOn(SPI_HandleTypeDef *hspi);
 HAL_StatusTypeDef MFRC522_Transceive(SPI_HandleTypeDef *hspi, uint8_t* data, uint8_t length, uint8_t *response, uint8_t tx_last_bits, uint8_t *response_length);
 HAL_StatusTypeDef MFRC522_Request(SPI_HandleTypeDef *hspi);
-void MFRC522_ReadUID(void);
+HAL_StatusTypeDef MFRC522_ReadUID(SPI_HandleTypeDef *hspi, uint8_t uid[10], uint8_t *uid_length);
 
 #endif

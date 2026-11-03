@@ -186,7 +186,7 @@ HAL_StatusTypeDef MFRC522_Transceive(SPI_HandleTypeDef *hspi, uint8_t* data, uin
 		status = MFRC522_ReadReg(hspi, FIFO_LEVEL_REG, &fifo_level);
 
 		if (status == HAL_OK) {
-			if (fifo_level == 0) {
+			if (fifo_level == 0 || fifo_level > 64U) {
 				status = HAL_ERROR;
 			} else {
 				for (uint8_t i = 0; i < fifo_level; i++) {

@@ -45,8 +45,14 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
   RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K
-  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 512K
+  /* Sector 7 queda fuera del firmware y se usa para guardar los UID. */
+  FLASH    (rx)    : ORIGIN = 0x08000000,  LENGTH = 384K
+  UID_FLASH (rx)  : ORIGIN = 0x08060000,  LENGTH = 128K
 }
+
+/* Simbolos absolutos: no crean datos que el programador deba cargar/borrar. */
+__uid_flash_start__ = ORIGIN(UID_FLASH);
+__uid_flash_end__ = ORIGIN(UID_FLASH) + LENGTH(UID_FLASH);
 
 /* Sections */
 SECTIONS

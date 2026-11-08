@@ -62,7 +62,8 @@ typedef enum{
 	BLOCKED
 }LockState_t;
 
-static const uint8_t uid_autorizado[4] = {0x17, 0xee, 0x12, 0x25};
+static const uint8_t uid_autorizado[4] = {0x3a, 0x39, 0xaa, 0xe1}; //Llavero
+//static const uint8_t uid_autorizado[4] = {0x17, 0xee, 0x12, 0x25}; //Tarjeta
 
 static LockState_t lockState = OPEN;
 
@@ -123,13 +124,13 @@ static uint8_t UID_EstaAutorizado(const uint8_t *uid, uint8_t uid_length)
     return memcmp(uid, uid_autorizado, sizeof(uid_autorizado)) == 0;
 }
 
-/* Direccion del sector reservado en el linker para guardar la clave. */
+/* Direccion reservada para guardar la clave. */
 extern uint32_t __uid_flash_start__;
 static uint8_t uid_pendiente[4];
 
 static HAL_StatusTypeDef FLASH_GuardarUID(const uint8_t uid[4]){
-    const uint32_t direccion = (uint32_t)&__uid_flash_start__;
-    const volatile uint32_t *clave_guardada = (const volatile uint32_t *)direccion;
+    const uint32_t direccion = (uint32_t)&__uid_flash_start__; //Escritura
+    const volatile uint32_t *clave_guardada = (const volatile uint32_t *)direccion; //Lectura
     uint32_t clave;
     uint32_t sector_error;
     HAL_StatusTypeDef status;
@@ -144,8 +145,7 @@ static HAL_StatusTypeDef FLASH_GuardarUID(const uint8_t uid[4]){
     if (status != HAL_OK)
         return status;
 
-    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR |
-                          FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
+    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
 
     erase.TypeErase = FLASH_TYPEERASE_SECTORS;
     erase.Sector = FLASH_SECTOR_7;
